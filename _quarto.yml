@@ -1,0 +1,63 @@
+project:
+  type: website
+
+execute: 
+  eval: false
+  warning: false
+  message: false
+  
+website:
+  title: "Web"
+  navbar:
+    left:
+      - href: index.qmd
+        text: Home
+  sidebar: 
+    style: docked
+    search: true
+    contents:
+      - text: "Inicio"
+        href: index.qmd
+      - section: "Prácticas"
+        contents: 
+          - text: "Práctica 1"
+            href: results/2026-01-29/README.qmd
+          - text: "Práctica 2"
+            href: results/2026-02-03/practica2.txt
+          - text: "Práctica 3"
+            href: results/2026-02-10/guio-es-practica3.qmd
+          - text: "Práctica 4"
+            href: results/2026-02-17/guio-es-practica4.qmd
+          - text: "Práctica 5"
+            href: results/2026-02-24/guio-es-practica5.qmd
+          - text: "Práctica 6"
+            href: results/2026-03-03/guio-es-practica6.qmd
+          - text: "Práctica 7"
+            href: results/2026-03-10/guion_practica7.qmd
+          - text: "Práctica 8"
+            href: results/2026-03-24/guion-practica8.qmd
+          - text: "Práctica 9"
+            href: results/2026-03-31/guion-practica9.qmd
+          - text: "Práctica 9.2"
+            href: results/2026-04-15/guion-practica9.qmd
+          - text: "Práctica 10"
+            href: results/2026-04-21/guion-practica10.qmd
+          - text: "Práctica 11"
+            href: results/2026-04-28/guion-practica11.qmd
+          - text: "Práctica 12"
+            href: results/2026-05-05/guion-practica12.qmd   
+
+
+format:
+  html:
+    theme:
+      - cosmo
+      - brand
+    css: styles.css
+    toc: true
+    number-sections: true
+
+editor: visual
+
+
+

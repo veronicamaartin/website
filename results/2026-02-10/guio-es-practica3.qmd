@@ -1,0 +1,397 @@
+---
+title: "Práctica 3. Mapeo de secuencias cortas"
+lang: es
+date: today
+execute: 
+  output: true
+  error: true
+engine: knitr
+bibliography: ../../doc/references.bib
+language:
+   title-block-published: "Última actualización:"
+   section-title-references: "Bibliografía"
+format:
+   html:
+      embed-resources: true
+editor: 
+  markdown: 
+    wrap: 72
+---
+
+# Objetivos
+
+1.  Control de calidad de lecturas cortas.
+2.  Mapeo de lecturas cortas a un genoma de referencia.
+3.  Identificación de variantes.
+
+# Datos
+
+A continuación descargamos un par de archivos FASTQ de la base de datos
+[ENA](https://www.ebi.ac.uk/ena/browser/home). Han sido seleccionados
+porque su tamaño (comprimidos) no supera los 100 MB. Son secuencias de
+la cepa Tsu4-125 de *Bradyrhizobium japonicum* (bacteria simbionte de la
+planta de soja). Proceden de la [Universidad de
+Tohoku](https://www.tohoku.ac.jp/en/) y forman parte de un
+[proyecto](https://www.ebi.ac.uk/ena/browser/view/PRJDB3261) en el que
+se secuenciaron 16 cepas más de *Bradyrhizobium*.
+
+```{bash}
+if [ ! -e DRR025089_1.fastq.gz ]; then
+   # Con la opción "-o /dev/null" nos deshacemos de los mensajes.
+   wget -o /dev/null \
+        ftp://ftp.sra.ebi.ac.uk/vol1/fastq/DRR025/DRR025089/DRR025089_1.fastq.gz
+fi
+if [ ! -e DRR025089_2.fastq.gz ]; then
+   wget -o /dev/null \
+        ftp://ftp.sra.ebi.ac.uk/vol1/fastq/DRR025/DRR025089/DRR025089_2.fastq.gz
+fi
+```
+
+## Desafío
+
+*Una vez descargados los archivos FASTQ, échales un vistazo desde la
+línea de órdenes. Puedes hacerlo con `zless`, una versión de `less`
+capaz de mostrar archivos comprimidos, o bien descomprimiendo los
+archvios con `gunzip`. Para no ocupar espacio de disco innecesariamente,
+puedes usar `gunzip -c DRR025089_1.fastq.gz | less -S`, que envía el
+contenido del archivo a la salida estándar (no a un archivo nuevo), de
+donde `less -S` lo lee, sin modificar nada en la carpeta. ¿Sabrías
+contar el número de líneas de cada archivo?*
+
+Gunzip sirve para descomprimir archivos .gz (formato Gzip), wc (word
+count) es una herramienta utilizada para analizar archivos de texto, -l
+le indica a wc que sólo cuente las líneas. Como se ve a continuación, el
+número coincide en ambos archivos (lectura 1 y lectura 2), siendo de
+1646728.
+
+```{bash}
+gunzip -c DRR025089_1.fastq.gz | wc -l
+```
+
+```{bash}
+gunzip -c DRR025089_2.fastq.gz | wc -l
+```
+
+Necesitaremos también el genoma de referencia de
+`Bradyrhizobium japonicum`. Usaremos el de la cepa ACCC 15027 (hay
+otros).
+
+```{bash}
+# Con la opción "-o /dev/null" nos deshacemos de los mensajes,
+# y con "-O referencia.fa" escogemos un nombre adecuado para el archivo.
+if [ ! -e referencia.fa ]; then
+   wget -o /dev/null -O referencia.fa \
+        https://www.ebi.ac.uk/ena/browser/api/fasta/GCA_042137995.2 
+fi
+```
+
+## Preguntas
+
+-   *¿Crees que deberíamos guardar los archivos descargados en
+    `../../data`?*
+
+Yo los he guardado directamente en data, lo cual es mejor porque la
+carpeta `data` git la ignora, no queremos guardar datos.
+
+-   *¿Cómo podrías guardar los mensajes de `wget` en un archivo?*
+
+wget sirve para descargar programas desde internet, no obstante
+podríamos guardar sus mensajes mediante el siguiente código. -o
+log_descarga.txt guarda el historial, es decir, registra todo lo que
+sucede. Por otro lado, /dev/null (utilizado en el código anterior)
+descarta estos mensajes.
+
+```{bash}
+wget -o log_descarga.txt -O referencia.fa https://www.ebi.ac.uk/ena/browser/api/fasta/GCA_042137995.2 
+```
+
+-   *¿De cuántas secuencias diferentes se compone este genoma de
+    referencia?*
+
+Muchas de las cabeceras de los archivos fasta comienzan con "\>" por lo
+que si queremos contar el número de secuencias diferentes vemos cuántas
+veces se repiten estos simbolos. Para ello:
+
+```{bash}
+less -c referencia.fa | wc -l
+```
+
+# Control de calidad
+
+```{bash}
+if [ ! -e fastp.html ]; then
+   # Si "fastp" está en la carpeta actual y  no en el PATH, escribe "./fastp"
+   # en lugar de "fastp".
+   fastp -i DRR025089_1.fastq.gz \
+         -o DRR025089_1_clean.fastq \
+         -I DRR025089_2.fastq.gz \
+         -O DRR025089_2_clean.fastq \
+         --merge \
+         --merged_out DRR025089_m_clean.fastq
+fi
+```
+
+## Ejercicios
+
+1.  *Revisa la ayuda del programa ejecutando `fastp -h`, y asegúrate de
+    entender al menos las opciones que hemos usado. La siguiente
+    información ha sido extraída tras ejecutar fastp -h (no he puesto el
+    bloque de código porque ocupaba mucho espacio, no obstante se puede
+    consultar en la consola).*
+
+    +---------------+------------------------------------------------+
+    | Opciones      | Función                                        |
+    | usadas        |                                                |
+    +===============+================================================+
+    | -i            | Hace referencia al archivo de entrada (input)  |
+    |               | de la lectura 1 (read1 input file name).       |
+    +---------------+------------------------------------------------+
+    | -o            | Hace referencia al archivo de salida (output)  |
+    |               | de la lectura 1 (read 1 output file name).     |
+    +---------------+------------------------------------------------+
+    | -l            | Hace referencia al archivo de entrada (input)  |
+    |               | de la lectura 2 (read2 input file name).       |
+    +---------------+------------------------------------------------+
+    | -O            | Hace referencia al archivo de salida (output)  |
+    |               | de la lectura 2 (read2 output file name).      |
+    +---------------+------------------------------------------------+
+    | --merge       | Esta función sirve para unir cada par de       |
+    |               | lecturas en una sola lectura más largo en caso |
+    |               | de que ambas estén solapadas.                  |
+    |               |                                                |
+    |               | Las lecturas unidas se encontrarán en un       |
+    |               | archivo –merge_out, y las no solapadas en los  |
+    |               | archivos –out1 y –out2 .                       |
+    +---------------+------------------------------------------------+
+    | -             | Se deberá escribir tras esta opción el nombre  |
+    |    -merge_out | del archivo en el que se encontrarán las       |
+    |               | secuencias unidas/solapadas tras la opción     |
+    |               | merge.                                         |
+    +---------------+------------------------------------------------+
+
+2.  *Revisa el informe generado por `fastp` en el archivo `fastp.html` y
+    redacta un pequeño resumen de las principales conclusiones que
+    sacas.* Se encuetnran los datos de la secuenciación. Observamos que
+    después de filtrar el número total de lecturas y bases decrece (pasa
+    de 823,364 k a 233,677 k de lecturas). Además se observa que la
+    calidad Q30 aumenta, pasa de 70% a 83%, al igual que la calidad Q20
+    que pasa de 80% a 89%. También se aprecia que ha habido una
+    corrección de errores de lecturas del 25%.
+
+3.  *Descarga un segundo conjunto de archivos FASTQ de la misma especie
+    y repite el análisis de calidad con ellos. Puedes ver algunas
+    opciones en [este
+    enlace](https://www.ebi.ac.uk/ena/browser/advanced-search?result=read_run&query=study_accession%3D%22PRJDB3261%22&fields=run_accession%2Cexperiment_title%2Cstudy_accession%2Cfastq_bytes%2Cfastq_ftp%2Cscientific_name%2Cfirst_public&excludeAccessionType=run&excludeAccessions=DRR025089).
+    Es mejor no descargar archivos demasiado grandes.* El procedimiento
+    sería el mismo que el realizado anteriormente.
+
+# Mapeo
+
+El objetivo de esta sección es alinear las lecturas cortas al genoma de
+referencia, mediante el programa `bwa`. El archivo final será un archivo
+BAM *ordenado*. Para obtener ese archivo es necesario generar algunos
+archivos auxiliares: primero, el índice del genoma de referencia,
+después los alineamientos en formato SAM (no comprimidos) y finalmente
+un archivo BAM, que es la versión comprimida del SAM (todavía no
+ordenado). La jerarquía de condiciones de ejecución siguiente permitirá
+borrar los archivos auxiliares, para ahorrar espacio, y no tener que
+generarlos de nuevo cada vez que compilemos este documento si el archivo
+final ya está presente en la carpeta de trabajo.
+
+```{bash}
+if [ ! -e DRR025089.bam ]; then
+   if [ ! -e DRR025089_unsorted.bam ]; then
+      if [ ! -e DRR025089.sam ]; then
+         if [ ! -e referencia.fa.bwt ]; then
+            bwa index referencia.fa
+         fi
+         bwa mem -M -R '@RG\tID:DRR025089\tSM:SAMD00022947' \
+                 -o DRR025089.sam \
+                 referencia.fa \
+                 DRR025089_1_clean.fastq \
+                 DRR025089_2_clean.fastq \
+         1> bwa.log 2> bwa.err
+      fi
+      samtools view -b -o DRR025089_unsorted.bam DRR025089.sam
+    fi
+    samtools sort -o DRR025089.bam DRR025089_unsorted.bam
+    samtools index DRR025089.bam
+fi
+```
+
+## Desafíos
+
+*1) Entre las órdenes anteriores, añade la descarga del genoma de
+referencia en el lugar adecuado y bajo la condición adecuada para que
+pueda borrarse una vez se haya generado el alineamiento.*
+
+El código para este caso sería el mismo que el anterior, sin embargo,
+para descargarse el genoma de referencia se añadirían las 3 primeras
+líneas (son las mismas que las usadas al comienzo de la práctica).
+Posteriormente, este se borrará, pero como es necesario para el
+alineamiento debe de borrarse después de que este ocurra. Es por eso por
+lo que en el código la línea rm referencia.fa referencia.fa.\* elimina
+al archivo original y todos aquellos generados a partir de este que
+también comienzan por "referencia.fa".
+
+```{bash}
+if [ ! -e DRR025089.bam ]; then
+   if [ ! -e DRR025089_unsorted.bam ]; then
+      if [ ! -e DRR025089.sam ]; then
+         if [ ! -e referencia.fa.bwt ]; then
+            bwa index referencia.fa
+         fi
+         bwa mem -M -R '@RG\tID:DRR025089\tSM:SAMD00022947' \
+                 -o DRR025089.sam \
+                 referencia.fa \
+                 DRR025089_1_clean.fastq \
+                 DRR025089_2_clean.fastq \
+         1> bwa.log 2> bwa.err
+         rm referencia.fa referencia.fa.*
+      fi
+      samtools view -b -o DRR025089_unsorted.bam DRR025089.sam
+    fi
+    samtools sort -o DRR025089.bam DRR025089_unsorted.bam
+    samtools index DRR025089.bam
+fi
+```
+
+*2) En un bloque de órdenes nuevo, alinea también los pares de lecturas
+cortas que `fastp` había combinado (`DR025089_m_clean.fastq`).*
+
+Para ello me he basado en el primero de estos códigos. No he eliminado
+la secuencia descargada del genoma de referencia, porque ya me la había
+descargado previamente al inicio de la práctica. He cambiado el nombre
+de algunos de los archivos para evitar sobrescribir lo generado en el
+primer código.
+
+```{bash}
+if [ ! -e DRR025089_m.bam ]; then
+   if [ ! -e DRR025089_m_unsorted.bam ]; then
+      if [ ! -e DRR025089_m.sam ]; then
+         if [ ! -e referencia.fa.bwt ]; then
+            bwa index referencia.fa
+         fi
+bwa mem -M -R '@RG\tID:DRR025089_m\tSM:SAMD00022947' \
+                 -o DRR025089_m.sam \
+                 referencia.fa \
+                 DRR025089_m_clean.fastq \
+                 2> bwa_m.err
+      fi
+      samtools view -b -o DRR025089_m_unsorted.bam DRR025089_m.sam
+    fi
+    samtools sort -o DRR025089_m.bam DRR025089_m_unsorted.bam
+    samtools index DRR025089_m.bam
+fi
+```
+
+*3) Lee la lista de funciones que te ofrece `samtools` al ejecutarlo sin
+ningún argumento. ¿Qué función usarías para combinar dos archvivos BAM
+en uno?*
+
+Podría usar "cat" que significa "concatenate BAMs", no obstante esta
+función sólo sirve para inputs con el mismo formato. También he visto
+que se podría usar "merge" que combina varios archivos de alineación
+ordenados, generando un único archivo de salida ordenado que contiene
+todos los registros de entrada y mantiene el orden de clasificación
+existente. Nota: He consultado también el manual de Samtoools a través
+de mi navegador.
+
+*4) ¿Cuánto espacio de disco ocupan los archivos FASTQ, el genoma de
+referencia y su índice y el archivo SAM?*
+
+-   ARCHIVOS FASTQ: entre 70 kb y 100 kb.
+
+-   Genoma de referencia: 9,9 kb.
+
+-   Índice del genoma de referencia: entre 1 kb y 10 kb.
+
+-   Archivo SAM: 184.353 kb.
+
+*5) Podíamos haber ahorrado algún paso aprovechando las tuberías de
+BASH. Este estilo tiene también la ventaja de ser más rápido. ¿Crees que
+hay algún inconveniente al usar las tuberías?* El principal
+inconveniente es la pérdida de trazabilidad debido a que utilizando esto
+método no se creaer archivos intermedios (se crea unicamente el archivo
+final). Además, el uso de tuberías provoca un mayor consumo de RAM y el
+CPU del ordenador, puesto que ejecuta todos los procesos al mismo
+tiempo.
+
+```         
+bwa mem -M -R '@RG\tID:DRR025089\tSM:SAMD00022947' \
+        referencia.fa DRR025089_1_clean.fastq DRR025089_2_clean.fastq | \
+samtools view -u - | \
+samtools sort - > DRR025089.bam
+```
+
+Antes de proseguir, es importante comprobar el resultado del paso
+anterior. Podemos extraer algunas estadísticas del archivo BAM así:
+
+```{bash}
+if [ ! -e DRR025089.stats.txt ]; then
+   samtools stats DRR025089.bam > DRR025089.stats.txt
+fi
+
+# Extraemos la sección sobre profundidad de cobertura
+if [ ! -e stat.$i.txt ]; then
+   grep ^COV DRR025089.stats.txt | cut -f 2- > COV.txt
+fi
+```
+
+Ahora podemos importar los datos de cobertura a una sesión de R y
+representarlos gráficamente:
+
+```{r}
+COV <- read.table('COV.txt',
+                  col.names = c('intervalo', 'cobertura', 'bases'))
+plot(COV$cobertura, COV$bases, type = 'l')
+```
+
+## Desafíos
+
+1.  *La distribución de cobertura tiene una cola larga. ¿Puedes
+    centrarla representación gráfica entre 0 y 20? Pista: usa la opción
+    `xlim` de `plot()`.* La opción xlim sirve para establecer los
+    límites del eje x. De esta forma le digo que sea una representación
+    gráfica entre 0 y 20. Si quisiera hacerlo pero para el eje y usaría
+    la opción ylim.
+
+```{r}
+plot(COV$cobertura, COV$bases, 
+     type = "l", 
+     xlim = c(0, 20), 
+     main = "Distribución de Cobertura",
+     xlab = "COV$bases", 
+     ylab = "COV$cobertura")
+```
+
+2.  *¿Qué otras estadísticas crees que vale la pena revisar?*
+
+    Podríamos ver cuántas lecturas se han representado contra el genoma
+    de referencia.
+
+3.  *El genoma de referencia incluye dos plásmidos. ¿La cepa secuenciada
+    los tiene?* Usamos idxstats ya que hace un resumen del alineamiento.
+    En este caso veo tres alineamientos, lo que indica que además del
+    DNA cromosómico se incluye el plasmídico en las cepas.
+
+```{bash}
+samtools idxstats DRR025089.bam
+```
+
+4.  *Visualiza los alineamientos en el terminal con la orden siguiente:*
+    Esta orden se ejecuta directamente en el terminal de Bash.
+
+```         
+samtools tview DRR025089.bam referencia.fa
+```
+
+# Identificación de variantes
+
+No puedo ejecutar Freebayes.
+
+```{bash}
+if [ ! -e DRR025089.vcf ]; then
+   freebayes -p 1 -f referencia.fa DRR025089.bam > DRR025089.vcf
+fi
+```
